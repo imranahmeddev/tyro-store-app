@@ -8,6 +8,10 @@ import { useAuthStore } from '../src/store/authStore';
 import { useThemeStore } from '../src/store/themeStore';
 import { usePushNotifications } from '../src/hooks/usePushNotifications';
 import { AppErrorBoundary } from '../src/components/AppErrorBoundary';
+import { OfflineBanner } from '../src/components/OfflineBanner';
+import { AppUpdateModal } from '../src/components/AppUpdateModal';
+import { useNetworkStore } from '../src/store/networkStore';
+import { replayOfflineMutations } from '../src/api/client';
 
 // 1. Prevent native splash screen from hiding prematurely
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -51,6 +55,30 @@ function RootNavigation() {
   }, [initialize, initializeTheme]);
 
   useEffect(() => {
+    const unsubscribe = useNetworkStore.getState().initNetworkListener(async () => {
+      try {
+        const res = await replayOfflineMutations();
+        if (res && res.synced > 0) {
+          queryClient.invalidateQueries();
+        }
+      } catch (e) {
+        console.warn('[RootNavigation] Offline replay error:', e);
+      }
+    });
+    return () => {
+      if (typeof unsubscribe === 'function') {
+        unsubscribe();
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (activeStoreId) {
+      useNetworkStore.getState().refreshPendingCount(activeStoreId);
+    }
+  }, [activeStoreId]);
+
+  useEffect(() => {
     if (!isInitialized) return;
 
     // Hide native splash screen once state is hydrated
@@ -76,6 +104,7 @@ function RootNavigation() {
   return (
     <>
       <StatusBar style={colors.statusBarStyle} />
+      <OfflineBanner />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="analytics/index" options={{ headerShown: false }} />
@@ -93,6 +122,7 @@ function RootNavigation() {
         <Stack.Screen name="hub/settings/index" options={{ headerShown: false }} />
         <Stack.Screen name="login" options={{ headerShown: false }} />
       </Stack>
+      <AppUpdateModal />
     </>
   );
 }

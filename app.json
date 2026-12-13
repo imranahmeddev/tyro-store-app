@@ -34,7 +34,8 @@
         "android.permission.RECORD_AUDIO",
         "android.permission.MODIFY_AUDIO_SETTINGS",
         "android.permission.VIBRATE",
-        "android.permission.POST_NOTIFICATIONS"
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.REQUEST_INSTALL_PACKAGES"
       ]
     },
     "web": {
@@ -53,7 +54,9 @@
             "./assets/sounds/woo_commerce_order.mp3"
           ]
         }
-      ]
+      ],
+      "expo-sqlite",
+      "expo-updates"
     ],
     "extra": {
       "router": {
