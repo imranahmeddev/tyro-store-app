@@ -11,7 +11,7 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#0A0A0A"
+      "backgroundColor": "#ffffff"
     },
     "ios": {
       "supportsTablet": true,
@@ -56,8 +56,7 @@
           ]
         }
       ],
-      "expo-sqlite",
-      "expo-updates"
+      "expo-sqlite"
     ],
     "extra": {
       "router": {

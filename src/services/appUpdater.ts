@@ -1,7 +1,6 @@
 import Constants from 'expo-constants';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as IntentLauncher from 'expo-intent-launcher';
-import * as Updates from 'expo-updates';
 import { Linking, Platform } from 'react-native';
 
 const GITHUB_RELEASES_API = 'https://api.github.com/repos/imranahmeddev/tyro-store-app/releases/latest';
@@ -71,15 +70,6 @@ export async function checkForGitHubAppUpdate(): Promise<GitHubReleaseInfo | nul
 }
 
 export async function checkExpoOtaUpdate(): Promise<boolean> {
-  try {
-    if (__DEV__ || !Updates.isEnabled) return false;
-    const check = await Updates.checkForUpdateAsync();
-    if (check.isAvailable) {
-      await Updates.fetchUpdateAsync();
-      await Updates.reloadAsync();
-      return true;
-    }
-  } catch (_) {}
   return false;
 }
 

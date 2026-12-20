@@ -99,7 +99,7 @@ function RootNavigation() {
 
   if (!isInitialized) {
     return (
-      <View style={[styles.loadingContainer, { backgroundColor: '#0A0A0A' }]}>
+      <View style={[styles.loadingContainer, { backgroundColor: '#f8fafc' }]}>
         <ActivityIndicator size="large" color="#FF4D00" />
       </View>
     );
@@ -148,6 +148,6 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#000000',
+    backgroundColor: '#f8fafc',
   },
 });
