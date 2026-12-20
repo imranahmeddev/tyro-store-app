@@ -4,6 +4,8 @@ import * as IntentLauncher from 'expo-intent-launcher';
 import { Linking, Platform } from 'react-native';
 
 const GITHUB_RELEASES_API = 'https://api.github.com/repos/imranahmeddev/tyro-store-app/releases/latest';
+const GITHUB_RELEASES_WEB_JSON = 'https://github.com/imranahmeddev/tyro-store-app/releases/latest';
+const GITHUB_RELEASES_BASE = 'https://github.com/imranahmeddev/tyro-store-app/releases';
 
 export interface GitHubReleaseInfo {
   hasUpdate: boolean;
@@ -35,8 +37,36 @@ export function compareSemver(a: string, b: string): number {
 }
 
 export async function checkForGitHubAppUpdate(): Promise<GitHubReleaseInfo | null> {
+  const currentVersion = Constants.expoConfig?.version || '2.3.4';
+
+  // 1. Primary: GitHub web JSON endpoint (no 60/hr API rate limit)
   try {
-    const currentVersion = Constants.expoConfig?.version || '1.2.1';
+    const webRes = await fetch(GITHUB_RELEASES_WEB_JSON, {
+      headers: {
+        Accept: 'application/json',
+        'Cache-Control': 'no-cache',
+      },
+    });
+    if (webRes.ok) {
+      const webJson = await webRes.json();
+      if (webJson?.tag_name) {
+        const tag = String(webJson.tag_name);
+        const latestVersion = tag.replace(/^v/i, '');
+        return {
+          hasUpdate: compareSemver(latestVersion, currentVersion) > 0,
+          currentVersion,
+          latestVersion,
+          releaseNotes: 'Bug fixes, performance improvements & new features.',
+          apkUrl: `${GITHUB_RELEASES_BASE}/download/${tag}/tyro-store-management-app.apk`,
+          htmlUrl: `${GITHUB_RELEASES_BASE}/tag/${tag}`,
+          publishedAt: null,
+        };
+      }
+    }
+  } catch (_) {}
+
+  // 2. Fallback: GitHub REST API
+  try {
     const res = await fetch(GITHUB_RELEASES_API, {
       headers: {
         Accept: 'application/vnd.github+json',
@@ -61,7 +91,7 @@ export async function checkForGitHubAppUpdate(): Promise<GitHubReleaseInfo | nul
       latestVersion,
       releaseNotes: String(release.body || 'Bug fixes, performance improvements & new features.'),
       apkUrl: apkAsset?.browser_download_url || null,
-      htmlUrl: release.html_url || 'https://github.com/imranahmeddev/tyro-store-app/releases/latest',
+      htmlUrl: release.html_url || `${GITHUB_RELEASES_BASE}/latest`,
       publishedAt: release.published_at || null,
     };
   } catch (err) {
