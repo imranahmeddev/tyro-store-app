@@ -92,10 +92,10 @@ export default function LoginScreen() {
       return;
     }
 
-    const targetBaseUrl = formatUrl(storeUrl);
     setIsSubmitting(true);
 
     try {
+      const targetBaseUrl = formatUrl(storeUrl);
       // 1. Authenticate and obtain Sanctum Bearer token
       const tokenResponse = await axios.post(
         `${targetBaseUrl}/api/v1/auth/token`,
