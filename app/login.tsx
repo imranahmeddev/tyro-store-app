@@ -143,10 +143,12 @@ export default function LoginScreen() {
           >
             {/* Branding Header */}
             <View style={styles.header}>
-              <View style={styles.iconBadge}>
-                <Store size={26} color="#ffffff" />
-              </View>
-              <Text style={[styles.brandTitle, { color: colors.text }]}>Tyro eComm</Text>
+              <Image
+                source={require('../assets/icon.png')}
+                style={styles.orbitLogo}
+                resizeMode="cover"
+              />
+              <Text style={[styles.brandTitle, { color: colors.text }]}>TYRO eCom</Text>
               <Text style={[styles.brandSubtitle, { color: colors.textSecondary }]}>
                 Store Management Companion
               </Text>
@@ -226,7 +228,7 @@ export default function LoginScreen() {
 
               {/* Device verification badge */}
               <View style={[styles.deviceBadge, { backgroundColor: colors.subtle }]}>
-                <ShieldCheck size={13} color="#7c3aed" />
+                <ShieldCheck size={13} color="#FF4D00" />
                 <Text style={[styles.deviceText, { color: colors.textSecondary }]}>
                   Secure Terminal: {deviceName}
                 </Text>
@@ -273,6 +275,12 @@ const styles = StyleSheet.create({
   header: {
     alignItems: 'center',
     marginBottom: 20,
+  },
+  orbitLogo: {
+    width: 60,
+    height: 60,
+    borderRadius: 17,
+    marginBottom: 10,
   },
   iconBadge: {
     width: 48,
@@ -355,9 +363,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: '#7c3aed',
-    paddingVertical: 10,
-    borderRadius: 8,
+    backgroundColor: '#0A0A0A',
+    paddingVertical: 11,
+    borderRadius: 10,
     marginTop: 6,
   },
   loginBtnText: {

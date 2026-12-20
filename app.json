@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Tyro eComm",
+    "name": "TYRO eCom",
     "slug": "tyro-ecomm-admin",
     "version": "1.3.0",
     "orientation": "portrait",
@@ -20,7 +20,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0f172a",
+        "backgroundColor": "#0A0A0A",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
