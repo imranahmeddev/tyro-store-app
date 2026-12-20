@@ -2,17 +2,12 @@
   "expo": {
     "name": "Tyro Store Manager",
     "slug": "tyro-ecom-app",
-    "version": "2.3.0",
+    "version": "2.3.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "tyroecomm",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
-    },
+    "backgroundColor": "#f8fafc",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.theimranahmed.tyroecom",
@@ -26,7 +21,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "package": "com.theimranahmed.tyroecomapp",
-      "versionCode": 20030,
+      "versionCode": 20032,
       "googleServicesFile": "./google-services.json",
       "predictiveBackGestureEnabled": false,
       "permissions": [
@@ -56,7 +51,15 @@
           ]
         }
       ],
-      "expo-sqlite"
+      "expo-sqlite",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#f8fafc",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160
+        }
+      ]
     ],
     "extra": {
       "router": {

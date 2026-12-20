@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
-import { Stack, useRouter, useSegments, SplashScreen } from 'expo-router';
+import { Stack, useRouter, useSegments } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -15,19 +16,6 @@ import { replayOfflineMutations } from '../src/api/client';
 
 // 1. Prevent native splash screen from hiding prematurely
 SplashScreen.preventAutoHideAsync().catch(() => {});
-
-// 2. Global JS Uncaught Exception Catcher (prevents pre-mount crash from killing native process)
-if (typeof globalThis !== 'undefined' && (globalThis as any).ErrorUtils) {
-  const previousHandler = (globalThis as any).ErrorUtils.getGlobalHandler?.();
-  (globalThis as any).ErrorUtils.setGlobalHandler((error: any, isFatal?: boolean) => {
-    console.error('[GlobalErrorHandler] Uncaught JS Error:', error, 'Fatal:', isFatal);
-    if (!isFatal && previousHandler) {
-      try {
-        previousHandler(error, isFatal);
-      } catch (_) {}
-    }
-  });
-}
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -90,26 +78,24 @@ function RootNavigation() {
 
     const isLogin = segments[0] === 'login';
 
-    if (!activeStoreId && !isLogin) {
+    if (!activeStoreId && segments.length > 0 && !isLogin) {
       router.replace('/login');
-    } else if (activeStoreId && (isLogin || !segments[0])) {
+    } else if (activeStoreId && isLogin) {
       router.replace('/(tabs)/dashboard');
     }
   }, [isInitialized, activeStoreId, segments, router]);
-
-  if (!isInitialized) {
-    return (
-      <View style={[styles.loadingContainer, { backgroundColor: '#f8fafc' }]}>
-        <ActivityIndicator size="large" color="#FF4D00" />
-      </View>
-    );
-  }
 
   return (
     <>
       <StatusBar style={colors.statusBarStyle} />
       <OfflineBanner />
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.background || '#f8fafc' },
+        }}
+      >
+        <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="analytics/index" options={{ headerShown: false }} />
         <Stack.Screen name="orders/[id]" options={{ headerShown: false }} />
@@ -126,6 +112,11 @@ function RootNavigation() {
         <Stack.Screen name="hub/settings/index" options={{ headerShown: false }} />
         <Stack.Screen name="login" options={{ headerShown: false }} />
       </Stack>
+      {!isInitialized && (
+        <View style={[StyleSheet.absoluteFill, styles.loadingContainer, { backgroundColor: '#f8fafc' }]}>
+          <ActivityIndicator size="large" color="#FF4D00" />
+        </View>
+      )}
       <AppUpdateModal />
     </>
   );
