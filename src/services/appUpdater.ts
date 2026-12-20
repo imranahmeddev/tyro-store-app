@@ -7,6 +7,13 @@ const GITHUB_RELEASES_API = 'https://api.github.com/repos/imranahmeddev/tyro-sto
 const GITHUB_RELEASES_WEB_JSON = 'https://github.com/imranahmeddev/tyro-store-app/releases/latest';
 const GITHUB_RELEASES_BASE = 'https://github.com/imranahmeddev/tyro-store-app/releases';
 
+function isTrustedGitHubUrl(url: string): boolean {
+  return (
+    url.startsWith('https://github.com/imranahmeddev/tyro-store-app/') ||
+    url.startsWith('https://objects.githubusercontent.com/')
+  );
+}
+
 export interface GitHubReleaseInfo {
   hasUpdate: boolean;
   currentVersion: string;
@@ -49,7 +56,7 @@ export async function checkForGitHubAppUpdate(): Promise<GitHubReleaseInfo | nul
     });
     if (webRes.ok) {
       const webJson = await webRes.json();
-      if (webJson?.tag_name) {
+      if (webJson?.tag_name && /^v?\d+\.\d+\.\d+(-[\w.]+)?$/i.test(String(webJson.tag_name))) {
         const tag = String(webJson.tag_name);
         const latestVersion = tag.replace(/^v/i, '');
         return {
@@ -107,6 +114,10 @@ export async function downloadAndInstallApk(
   apkUrl: string,
   onProgress: (pct: number) => void
 ): Promise<void> {
+  if (!isTrustedGitHubUrl(apkUrl)) {
+    throw new Error('Untrusted APK download URL blocked.');
+  }
+
   if (Platform.OS !== 'android') {
     await Linking.openURL(apkUrl);
     return;

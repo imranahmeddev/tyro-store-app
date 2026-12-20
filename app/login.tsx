@@ -60,6 +60,10 @@ export default function LoginScreen() {
     if (!/^https?:\/\//i.test(clean)) {
       clean = `https://${clean}`;
     }
+    const isDev = typeof __DEV__ !== 'undefined' && __DEV__;
+    if (/^http:\/\//i.test(clean) && !isDev) {
+      throw new Error('Insecure HTTP URLs are blocked in production. Please use HTTPS.');
+    }
     return clean;
   };
 

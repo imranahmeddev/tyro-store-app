@@ -52,8 +52,8 @@ export default function BarcodeScanner({
       setScanned(false);
       setManualCode('');
       setTorch(false);
-      if (Platform.OS !== 'web' && !permission?.granted) {
-        requestPermission();
+      if (Platform.OS !== 'web' && !permission?.granted && permission?.canAskAgain !== false) {
+        requestPermission().catch(() => {});
       }
     }
   }, [visible, permission?.granted]);

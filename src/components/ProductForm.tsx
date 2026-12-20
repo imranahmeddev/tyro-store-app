@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -395,8 +395,13 @@ export default function ProductForm({ initialData, isEditing = false, productId 
   };
 
   // Save Mutation
+  const submitLockRef = useRef(false);
   const saveProductMutation = useMutation({
     mutationFn: async () => {
+      if (submitLockRef.current) {
+        throw new Error('Save already in progress.');
+      }
+      submitLockRef.current = true;
       if (!name.trim()) throw new Error('Product Name is required.');
       const regPriceNum = parseFloat(regularPrice);
       if (isNaN(regPriceNum) || regPriceNum < 0) {
@@ -1165,7 +1170,14 @@ export default function ProductForm({ initialData, isEditing = false, productId 
             { backgroundColor: '#7c3aed' },
             saveProductMutation.isPending && styles.saveButtonDisabled,
           ]}
-          onPress={() => saveProductMutation.mutate()}
+          onPress={() => {
+            if (submitLockRef.current || saveProductMutation.isPending) return;
+            saveProductMutation.mutate(undefined, {
+              onSettled: () => {
+                submitLockRef.current = false;
+              },
+            });
+          }}
           disabled={saveProductMutation.isPending}
           activeOpacity={0.85}
         >

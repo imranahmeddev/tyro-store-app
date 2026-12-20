@@ -177,3 +177,13 @@ export async function processSyncQueue(
   }
   return { synced, failed };
 }
+
+export function clearStoreCache(storeId: string): void {
+  try {
+    const db = getDb();
+    db.runSync(`DELETE FROM cache_entries WHERE store_id = ?`, [storeId]);
+    db.runSync(`DELETE FROM sync_queue WHERE store_id = ?`, [storeId]);
+  } catch (err) {
+    console.warn('[SQLite] clearStoreCache error:', err);
+  }
+}

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   View,
   Text,
@@ -183,8 +183,13 @@ export default function CreateOrderScreen() {
   const grandTotal = Math.max(0, subtotal + shipCost - discountCost);
 
   // Create Order Mutation
+  const submitLockRef = useRef(false);
   const createOrderMutation = useMutation({
     mutationFn: async () => {
+      if (submitLockRef.current) {
+        throw new Error('Order submission already in progress.');
+      }
+      submitLockRef.current = true;
       if (!customerName.trim()) throw new Error('Customer Name is required.');
       if (!customerPhone.trim()) throw new Error('Customer Phone is required.');
       if (!shippingAddress.trim()) throw new Error('Shipping Address is required.');
@@ -641,7 +646,14 @@ export default function CreateOrderScreen() {
             styles.submitButton,
             createOrderMutation.isPending && styles.submitButtonDisabled,
           ]}
-          onPress={() => createOrderMutation.mutate()}
+          onPress={() => {
+            if (submitLockRef.current || createOrderMutation.isPending) return;
+            createOrderMutation.mutate(undefined, {
+              onSettled: () => {
+                submitLockRef.current = false;
+              },
+            });
+          }}
           disabled={createOrderMutation.isPending}
           activeOpacity={0.85}
         >

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
+import { clearStoreCache } from '../db/sqliteEngine';
 
 const STORAGE_KEYS = {
   STORES: 'tyro_stores',
@@ -235,6 +236,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   removeStore: async (storeId: string) => {
+    clearStoreCache(storeId);
     const { stores, activeStoreId } = get();
     const remainingStores = stores.filter((s) => s.id !== storeId);
     let newActiveId = activeStoreId;

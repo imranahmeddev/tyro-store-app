@@ -153,7 +153,16 @@ export async function replayOfflineMutations(): Promise<{ synced: number; failed
       const store = useAuthStore.getState().stores.find((s) => s.id === item.store_id);
       if (!store) return;
 
-      const parsedPayload = item.payload ? JSON.parse(item.payload) : undefined;
+      let parsedPayload: unknown = undefined;
+      if (item.payload) {
+        try {
+          parsedPayload = JSON.parse(item.payload);
+        } catch {
+          const err: any = new Error('Corrupted offline payload');
+          err.response = { status: 422 };
+          throw err;
+        }
+      }
       await axios({
         method: item.method as any,
         baseURL: store.store_url,
