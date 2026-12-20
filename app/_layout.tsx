@@ -50,8 +50,12 @@ function RootNavigation() {
   usePushNotifications();
 
   useEffect(() => {
-    initialize();
-    initializeTheme();
+    void initialize();
+    void initializeTheme();
+    const safetyTimer = setTimeout(() => {
+      SplashScreen.hideAsync().catch(() => {});
+    }, 400);
+    return () => clearTimeout(safetyTimer);
   }, [initialize, initializeTheme]);
 
   useEffect(() => {
@@ -95,8 +99,8 @@ function RootNavigation() {
 
   if (!isInitialized) {
     return (
-      <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color={colors.primary} />
+      <View style={[styles.loadingContainer, { backgroundColor: '#0A0A0A' }]}>
+        <ActivityIndicator size="large" color="#FF4D00" />
       </View>
     );
   }

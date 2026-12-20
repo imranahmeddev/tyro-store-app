@@ -29,6 +29,7 @@ export default function LoginScreen() {
   const [storeUrl, setStoreUrl] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showLoginForm, setShowLoginForm] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -150,10 +151,38 @@ export default function LoginScreen() {
               />
               <Text style={[styles.brandTitle, { color: colors.text }]}>TYRO eCom</Text>
               <Text style={[styles.brandSubtitle, { color: colors.textSecondary }]}>
-                Store Management Companion
+                Enterprise Store Command Center
               </Text>
             </View>
 
+            {!showLoginForm ? (
+              <View style={[styles.formCard, { backgroundColor: colors.surface, borderColor: colors.border, gap: 14 }]}>
+                <View style={{ gap: 10 }}>
+                  <View style={[styles.deviceBadge, { backgroundColor: colors.subtle, justifyContent: 'flex-start' }]}>
+                    <ShieldCheck size={15} color="#FF4D00" />
+                    <Text style={[styles.deviceText, { color: colors.text }]}>Real-Time Order Alerts &amp; Fraud Guard</Text>
+                  </View>
+                  <View style={[styles.deviceBadge, { backgroundColor: colors.subtle, justifyContent: 'flex-start' }]}>
+                    <Store size={15} color="#0D9488" />
+                    <Text style={[styles.deviceText, { color: colors.text }]}>1-Tap Courier Dispatch &amp; Thermal Print</Text>
+                  </View>
+                  <View style={[styles.deviceBadge, { backgroundColor: colors.subtle, justifyContent: 'flex-start' }]}>
+                    <Lock size={15} color="#0A0A0A" />
+                    <Text style={[styles.deviceText, { color: colors.text }]}>Offline-First Vault &amp; Multi-Store Sync</Text>
+                  </View>
+                </View>
+
+                <TouchableOpacity
+                  style={styles.loginBtn}
+                  onPress={() => setShowLoginForm(true)}
+                  activeOpacity={0.85}
+                >
+                  <Text style={{ color: '#ffffff', fontSize: 15, fontWeight: '700' }}>Login to Your Store</Text>
+                  <ArrowRight size={16} color="#ffffff" />
+                </TouchableOpacity>
+              </View>
+            ) : (
+            <>
             {/* Error Alert */}
             {errorMessage && (
               <View style={[styles.errorBox, { backgroundColor: colors.isDark ? '#450a0a' : '#fee2e2' }]}>
@@ -251,6 +280,8 @@ export default function LoginScreen() {
                 )}
               </TouchableOpacity>
             </View>
+            </>
+            )}
           </ScrollView>
         </TouchableWithoutFeedback>
       </KeyboardAvoidingView>
