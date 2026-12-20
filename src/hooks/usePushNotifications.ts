@@ -1,180 +1,298 @@
-import Constants from 'expo-constants';
-import { router } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
-import { registerExpoPushToken } from '@/api/client';
-import { playOrderAlertSound } from '@/services/soundService';
-import { useSessionStore } from '@/state/sessionStore';
+import { useRouter } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
+import apiClient from '../api/client';
+import { useAuthStore } from '../store/authStore';
+import { playChaChingSound } from '../services/soundService';
 
-interface NotificationPayloadData {
-  store_id?: number | string;
-  order_id?: number | string;
-  screen?: string;
-  type?: string;
+export interface PushNotificationState {
+  fcmToken: string | null;
+  notification: any | null;
+  isRegistered: boolean;
+  testSound: () => Promise<void>;
 }
 
-/**
- * Initializes expo-notifications lazily after root layout & session hydration.
- * Configures custom 'woo_commerce_order.mp3' Android channels and handles
- * foreground, background tap, and cold-start deep links with strict store_id switching.
- */
-export function usePushNotifications(navigationReady: boolean): void {
-  const isInitialized = useSessionStore((s) => s.isInitialized);
-  const activeTenantId = useSessionStore((s) => s.activeTenantId);
-  const profiles = useSessionStore((s) => s.profiles);
-  const handledInitialRef = useRef(false);
+export function usePushNotifications(): PushNotificationState {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const { isInitialized, activeStoreId, getActiveStore } = useAuthStore();
+  const activeStore = getActiveStore();
+
+  const [fcmToken, setFcmToken] = useState<string | null>(null);
+  const [notification, setNotification] = useState<any | null>(null);
+  const [isRegistered, setIsRegistered] = useState(false);
+
+  const notificationListener = useRef<any>(null);
+  const responseListener = useRef<any>(null);
 
   useEffect(() => {
-    if (Platform.OS === 'web' || !isInitialized || !navigationReady || !activeTenantId) {
+    // 0. Push notifications via direct native FCM / APNs tokens are only supported on native mobile devices (iOS/Android).
+    if (Platform.OS === 'web') {
       return;
     }
 
-    const activeProfile = profiles.find((p) => p.tenantId === activeTenantId);
-    if (!activeProfile) return;
+    // Only attempt registration when app is initialized AND an active store profile is connected
+    if (!isInitialized || !activeStoreId || !activeStore) {
+      return;
+    }
 
-    let cancelled = false;
-    let receivedSub: { remove: () => void } | null = null;
-    let responseSub: { remove: () => void } | null = null;
+    let isMounted = true;
+    let timeoutId: any = null;
 
-    const navigateFromNotification = async (data: NotificationPayloadData | undefined) => {
-      if (!data) return;
-      const orderId = data.order_id ? Number(data.order_id) : NaN;
-      const targetServerStoreId = data.store_id ? Number(data.store_id) : NaN;
-
-      const store = useSessionStore.getState();
-      if (Number.isFinite(targetServerStoreId)) {
-        const current = store.getActiveProfile();
-        if (!current || current.serverStoreId !== targetServerStoreId) {
-          const matchingProfile = store.profiles.find(
-            (p) => p.serverStoreId === targetServerStoreId
-          );
-          if (!matchingProfile) {
-            return;
-          }
-          await store.switchStoreAtomically(matchingProfile.tenantId);
-        }
-      }
-
-      if (Number.isFinite(orderId) && orderId > 0) {
-        router.push({ pathname: '/orders/[id]', params: { id: String(orderId) } });
-      }
-    };
-
-    const setup = async () => {
+    async function initPushNotificationsAsync() {
       try {
+        // Step 1: Wait 1500ms post-mount delay to allow React Native UI and layout to mount smoothly
+        await new Promise((resolve) => {
+          timeoutId = setTimeout(resolve, 1500);
+        });
+
+        if (!isMounted) return;
+
+        // Step 2: Lazy import expo-notifications and expo-device (never at top-level module scope)
         const Notifications = await import('expo-notifications');
         const Device = await import('expo-device');
 
-        Notifications.setNotificationHandler({
-          handleNotification: async () => {
-            const prefs = useSessionStore.getState().notificationPrefs[activeProfile.tenantId];
-            const allowSound = prefs?.newOrderChime ?? true;
-            return {
+        // Configure notification presentation handler safely
+        try {
+          Notifications.setNotificationHandler({
+            handleNotification: async () => ({
               shouldShowAlert: true,
-              shouldPlaySound: allowSound,
+              shouldPlaySound: true,
               shouldSetBadge: true,
               shouldShowBanner: true,
               shouldShowList: true,
-            };
-          },
-        });
+            }),
+          });
+        } catch (handlerErr) {
+          console.warn('[PushNotifications] setNotificationHandler note:', handlerErr);
+        }
 
+        // Step 3: Configure Android Notification Channels ('woocommerce-order-alerts' with custom 'woo_commerce_order' chime)
         if (Platform.OS === 'android') {
-          const channelConfig = {
-            importance: Notifications.AndroidImportance.MAX,
-            vibrationPattern: [0, 300, 200, 300],
-            lightColor: '#FF4D00',
-            sound: 'woo_commerce_order.mp3',
-            enableLights: true,
-            enableVibrate: true,
-          };
-
           try {
-            await Notifications.setNotificationChannelAsync('order-alerts', {
-              name: 'New Order Alerts',
-              ...channelConfig,
-            });
             await Notifications.setNotificationChannelAsync('woocommerce-order-alerts', {
-              name: 'Order Chime Alerts',
-              ...channelConfig,
+              name: 'WooCommerce Order Alerts',
+              importance: Notifications.AndroidImportance.MAX,
+              vibrationPattern: [0, 300, 200, 300],
+              lightColor: '#7c3aed',
+              sound: 'woo_commerce_order',
+              enableLights: true,
+              enableVibrate: true,
+              audioAttributes: {
+                usage: Notifications.AndroidAudioUsage.NOTIFICATION_COMMUNICATION_INSTANT,
+                contentType: Notifications.AndroidAudioContentType.SONIFICATION,
+              },
             });
-          } catch {
             await Notifications.setNotificationChannelAsync('order-alerts', {
               name: 'New Order Alerts',
               importance: Notifications.AndroidImportance.MAX,
+              vibrationPattern: [0, 300, 200, 300],
+              lightColor: '#7c3aed',
+              sound: 'woo_commerce_order',
+              enableLights: true,
+              enableVibrate: true,
+              audioAttributes: {
+                usage: Notifications.AndroidAudioUsage.NOTIFICATION_COMMUNICATION_INSTANT,
+                contentType: Notifications.AndroidAudioContentType.SONIFICATION,
+              },
+            });
+          } catch (channelErr) {
+            console.warn('[PushNotifications] order-alerts with woo_commerce_order sound failed, falling back:', channelErr);
+            try {
+              await Notifications.setNotificationChannelAsync('woocommerce-order-alerts', {
+                name: 'WooCommerce Order Alerts',
+                importance: Notifications.AndroidImportance.MAX,
+                vibrationPattern: [0, 250, 250, 250],
+                lightColor: '#0284c7',
+                sound: 'default',
+                enableLights: true,
+                enableVibrate: true,
+              });
+            } catch (fallbackErr) {
+              console.warn('[PushNotifications] Default channel creation fallback failed:', fallbackErr);
+            }
+          }
+
+          try {
+            await Notifications.setNotificationChannelAsync('default', {
+              name: 'General Updates',
+              importance: Notifications.AndroidImportance.HIGH,
+              vibrationPattern: [0, 200, 200],
+              lightColor: '#0284c7',
               sound: 'default',
             });
+          } catch (defaultChannelErr) {
+            console.warn('[PushNotifications] General updates channel note:', defaultChannelErr);
           }
         }
 
-        if (Device.isDevice) {
+        // Step 4: Physical Device Verification
+        if (!Device.isDevice) {
+          console.warn('[PushNotifications] Must use a physical device for Push Notifications.');
+          return;
+        }
+
+        // Step 5: Permission Request
+        let finalStatus = 'undetermined';
+        try {
           const { status: existingStatus } = await Notifications.getPermissionsAsync();
-          let finalStatus = existingStatus;
-          if (existingStatus !== 'granted') {
-            const req = await Notifications.requestPermissionsAsync();
-            finalStatus = req.status;
-          }
+          finalStatus = existingStatus;
 
-          if (finalStatus === 'granted' && !cancelled) {
-            const projectId =
-              Constants.expoConfig?.extra?.eas?.projectId ??
-              Constants.easConfig?.projectId;
-            const tokenRes = await Notifications.getExpoPushTokenAsync(
-              projectId ? { projectId } : undefined
-            );
-            if (tokenRes.data && !cancelled) {
-              await registerExpoPushToken(
-                activeProfile,
-                tokenRes.data,
-                Platform.OS === 'ios' ? 'ios' : 'android'
-              ).catch(() => {});
-            }
+          if (existingStatus !== 'granted') {
+            const { status } = await Notifications.requestPermissionsAsync();
+            finalStatus = status;
           }
+        } catch (permErr) {
+          console.warn('[PushNotifications] Permission request error:', permErr);
+          return;
         }
 
-        if (cancelled) return;
+        if (finalStatus !== 'granted') {
+          console.warn('[PushNotifications] Permission not granted for push notifications.');
+          return;
+        }
 
-        // Foreground notification received -> play custom chime (if enabled) & trigger delta sync
-        receivedSub = Notifications.addNotificationReceivedListener((notif) => {
-          const data = notif.request.content.data as NotificationPayloadData | undefined;
-          const prefs = useSessionStore.getState().notificationPrefs[activeProfile.tenantId];
-          if (prefs?.enabled !== false && prefs?.newOrderChime !== false) {
-            if (!data?.type || data.type === 'new_order' || data.order_id) {
-              void playOrderAlertSound();
+        // Step 6: Fetch Direct Native FCM / APNs Device Token
+        let rawToken: string | null = null;
+        try {
+          const tokenData = await Notifications.getDevicePushTokenAsync();
+          rawToken = tokenData.data;
+        } catch (tokenErr) {
+          console.warn('[PushNotifications] Failed to obtain device push token:', tokenErr);
+          return;
+        }
+
+        if (!rawToken || !isMounted) {
+          return;
+        }
+
+        setFcmToken(rawToken);
+
+        // Step 7: Register Device Token with Backend
+        try {
+          const deviceName =
+            Device.modelName ||
+            Device.deviceName ||
+            `${Platform.OS.toUpperCase()} Device`;
+
+          const platform = Platform.OS === 'ios' ? 'ios' : 'android';
+
+          await apiClient.post('/api/v1/devices', {
+            token: rawToken,
+            platform,
+            device_name: deviceName,
+          });
+
+          if (isMounted) {
+            setIsRegistered(true);
+          }
+          console.log('[PushNotifications] FCM token successfully registered with backend:', rawToken);
+        } catch (backendErr) {
+          console.warn('[PushNotifications] Backend token registration note:', backendErr);
+        }
+
+        // Step 8: Foreground Notification Listener
+        try {
+          notificationListener.current = Notifications.addNotificationReceivedListener(async (incoming) => {
+            if (isMounted) {
+              setNotification(incoming);
+            }
+
+            // Play signature cash register chime / haptic on new order or abandoned checkout
+            const data = incoming.request.content.data;
+            const title = incoming.request.content.title || '';
+            const isOrderAlert =
+              data?.type === 'new_order' ||
+              data?.type === 'abandoned_checkout' ||
+              title.toLowerCase().includes('order') ||
+              title.toLowerCase().includes('sale') ||
+              title.toLowerCase().includes('abandoned') ||
+              title.toLowerCase().includes('cart');
+
+            if (isOrderAlert) {
+              await playChaChingSound();
+            }
+
+            // Auto-invalidate TanStack Query caches for instant UI update
+            queryClient.invalidateQueries({ queryKey: ['orders'] });
+            queryClient.invalidateQueries({ queryKey: ['orders_list'] });
+            queryClient.invalidateQueries({ queryKey: ['abandoned_checkouts'] });
+            queryClient.invalidateQueries({ queryKey: ['abandoned_stats'] });
+            queryClient.invalidateQueries({ queryKey: ['wc_orders_badge'] });
+            queryClient.invalidateQueries({ queryKey: ['dashboard_analytics'] });
+            queryClient.invalidateQueries({ queryKey: ['dashboard_metrics'] });
+          });
+        } catch (listenerErr) {
+          console.warn('[PushNotifications] Foreground listener registration note:', listenerErr);
+        }
+
+        // Step 9: Background / Tap Response Listener: Direct Deep Link Navigation
+        try {
+          responseListener.current = Notifications.addNotificationResponseReceivedListener((response) => {
+            console.log('[PushNotifications] Notification response received:', response);
+            queryClient.invalidateQueries({ queryKey: ['orders'] });
+            queryClient.invalidateQueries({ queryKey: ['orders_list'] });
+            queryClient.invalidateQueries({ queryKey: ['abandoned_checkouts'] });
+            queryClient.invalidateQueries({ queryKey: ['abandoned_stats'] });
+            queryClient.invalidateQueries({ queryKey: ['wc_orders_badge'] });
+            queryClient.invalidateQueries({ queryKey: ['dashboard_analytics'] });
+            queryClient.invalidateQueries({ queryKey: ['dashboard_metrics'] });
+
+            const data = response.notification.request.content.data;
+            if (data?.type === 'abandoned_checkout' && data?.abandoned_id) {
+              router.push(`/orders/abandoned/${data.abandoned_id}` as any);
+            } else if (data?.order_id) {
+              router.push(`/orders/${data.order_id}` as any);
+            } else {
+              router.push('/(tabs)/orders' as any);
+            }
+          });
+        } catch (responseErr) {
+          console.warn('[PushNotifications] Response listener registration note:', responseErr);
+        }
+
+        // Step 10: Cold-Start Response Check (when app is opened directly by tapping a notification while closed)
+        try {
+          const initialResponse = await Notifications.getLastNotificationResponseAsync();
+          if (initialResponse && isMounted) {
+            const data = initialResponse.notification.request.content.data;
+            const orderId = data?.order_id || data?.orderId;
+            if (orderId) {
+              setTimeout(() => {
+                router.push(`/orders/${orderId}` as any);
+              }, 500);
+            } else if (data?.type === 'abandoned_checkout' && data?.abandoned_id) {
+              setTimeout(() => {
+                router.push(`/orders/abandoned/${data.abandoned_id}` as any);
+              }, 500);
             }
           }
-          void useSessionStore.getState().triggerSyncNow();
-        });
-
-        // Background tap
-        responseSub = Notifications.addNotificationResponseReceivedListener((response) => {
-          const data = response.notification.request.content.data as NotificationPayloadData;
-          void navigateFromNotification(data);
-        });
-
-        // Cold start check
-        if (!handledInitialRef.current) {
-          handledInitialRef.current = true;
-          const lastResponse = await Notifications.getLastNotificationResponseAsync();
-          if (lastResponse && !cancelled) {
-            const data = lastResponse.notification.request.content.data as NotificationPayloadData;
-            await navigateFromNotification(data);
-          }
+        } catch (coldStartErr) {
+          console.warn('[PushNotifications] Cold-start notification check note:', coldStartErr);
         }
       } catch (err) {
-        console.warn('[PushNotifications] Setup note:', err);
+        console.warn('[PushNotifications] Initialization error:', err);
       }
-    };
+    }
 
-    const timer = setTimeout(() => {
-      void setup();
-    }, 800);
+    initPushNotificationsAsync();
 
     return () => {
-      cancelled = true;
-      clearTimeout(timer);
-      receivedSub?.remove();
-      responseSub?.remove();
+      isMounted = false;
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+      }
+      try {
+        notificationListener.current?.remove();
+        responseListener.current?.remove();
+      } catch (_) {}
     };
-  }, [isInitialized, navigationReady, activeTenantId, profiles]);
+  }, [isInitialized, activeStoreId, activeStore?.id, queryClient]);
+
+  const testSound = async () => {
+    await playChaChingSound();
+  };
+
+  return { fcmToken, notification, isRegistered, testSound };
 }
