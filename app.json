@@ -20,7 +20,7 @@
     },
     "android": {
       "package": "com.theimranahmed.tyroecomapp",
-      "versionCode": 20000,
+      "versionCode": 20010,
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#0A0A0A",
