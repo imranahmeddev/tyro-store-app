@@ -1,144 +1,150 @@
-import { useEffect, useState } from 'react';
+import { ArrowUpCircle, ShieldAlert } from 'lucide-react-native';
+import React, { useState } from 'react';
 import {
-  Modal,
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  ScrollView,
-  Linking,
   ActivityIndicator,
+  Alert,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
 } from 'react-native';
-import { Download, Sparkles, X } from 'lucide-react-native';
+import { useThemePalette } from '@/hooks/useThemePalette';
 import {
-  checkExpoOtaUpdate,
-  checkForGitHubAppUpdate,
-  downloadAndInstallApk,
-  GitHubReleaseInfo,
-} from '../services/appUpdater';
+  AppUpdateInfo,
+  dismissUpdateVersion,
+  getCurrentAppVersion,
+  installAppUpdate,
+} from '@/services/appUpdateService';
 
-let dismissedVersionThisSession: string | null = null;
+interface AppUpdateModalProps {
+  update: AppUpdateInfo | null;
+  onClose: () => void;
+}
 
-export function AppUpdateModal() {
-  const [release, setRelease] = useState<GitHubReleaseInfo | null>(null);
-  const [visible, setVisible] = useState(false);
+export function AppUpdateModal({ update, onClose }: AppUpdateModalProps) {
+  const palette = useThemePalette();
   const [downloading, setDownloading] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [progressPct, setProgressPct] = useState(0);
 
-  useEffect(() => {
-    let mounted = true;
-    const timer = setTimeout(async () => {
-      // 1. Check silent OTA first if enabled
-      const reloaded = await checkExpoOtaUpdate();
-      if (reloaded || !mounted) return;
+  if (!update) return null;
 
-      // 2. Check GitHub Releases for new APK version
-      const info = await checkForGitHubAppUpdate();
-      if (!mounted || !info || !info.hasUpdate) return;
-      if (dismissedVersionThisSession === info.latestVersion) return;
-
-      setRelease(info);
-      setVisible(true);
-    }, 2500);
-
-    return () => {
-      mounted = false;
-      clearTimeout(timer);
-    };
-  }, []);
-
-  const handleUpdateLater = () => {
-    if (downloading) return;
-    if (release) {
-      dismissedVersionThisSession = release.latestVersion;
-    }
-    setVisible(false);
-  };
+  const currentVersion = getCurrentAppVersion();
+  const sizeMb =
+    update.android?.sizeBytes && update.android.sizeBytes > 0
+      ? `${(update.android.sizeBytes / (1024 * 1024)).toFixed(1)} MB`
+      : null;
 
   const handleUpdateNow = async () => {
-    if (!release || downloading) return;
-    setErrorMsg(null);
-
-    if (!release.apkUrl) {
-      await Linking.openURL(release.htmlUrl);
-      return;
-    }
-
+    if (downloading) return;
     setDownloading(true);
-    setProgress(0);
+    setProgressPct(0);
     try {
-      await downloadAndInstallApk(release.apkUrl, (pct) => setProgress(pct));
-    } catch (err: any) {
-      setErrorMsg('In-app install could not start. Opening browser download...');
-      await Linking.openURL(release.apkUrl || release.htmlUrl).catch(() => {});
+      await installAppUpdate(update, (pct) => setProgressPct(pct));
+      if (!update.forceUpdate) {
+        onClose();
+      }
+    } catch (err) {
+      Alert.alert(
+        'Update Failed',
+        err instanceof Error ? err.message : 'Unable to install the new version.'
+      );
     } finally {
       setDownloading(false);
     }
   };
 
-  if (!visible || !release) return null;
+  const handleUpdateLater = async () => {
+    if (update.forceUpdate || downloading) return;
+    await dismissUpdateVersion(update.version);
+    onClose();
+  };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={handleUpdateLater}>
+    <Modal
+      visible={Boolean(update)}
+      transparent
+      animationType="fade"
+      onRequestClose={() => {
+        if (!update.forceUpdate && !downloading) {
+          void handleUpdateLater();
+        }
+      }}
+    >
       <View style={styles.backdrop}>
-        <View style={styles.card}>
+        <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
           <View style={styles.header}>
-            <View style={styles.iconWrap}>
-              <Sparkles size={22} color="#0284c7" />
+            <View
+              style={[
+                styles.iconWrap,
+                {
+                  backgroundColor: update.forceUpdate ? palette.dangerSoft : palette.accentSoft,
+                },
+              ]}
+            >
+              {update.forceUpdate ? (
+                <ShieldAlert size={28} color={palette.danger} />
+              ) : (
+                <ArrowUpCircle size={28} color={palette.accent} />
+              )}
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.title}>New App Update Available</Text>
-              <Text style={styles.subtitle}>
-                v{release.currentVersion} → v{release.latestVersion}
-              </Text>
-            </View>
-            {!downloading && (
-              <TouchableOpacity onPress={handleUpdateLater} style={styles.closeBtn}>
-                <X size={18} color="#64748b" />
-              </TouchableOpacity>
-            )}
+            <Text style={[styles.title, { color: palette.text }]}>
+              {update.forceUpdate ? 'Mandatory App Update' : 'New Version Available'}
+            </Text>
+            <Text style={[styles.versionBadge, { color: palette.accent }]}>
+              v{currentVersion} → v{update.version}
+              {sizeMb ? ` · ${sizeMb}` : ''}
+            </Text>
           </View>
 
-          <ScrollView style={styles.notesBox} showsVerticalScrollIndicator={false}>
-            <Text style={styles.notesLabel}>What&apos;s New:</Text>
-            <Text style={styles.notesText}>{release.releaseNotes}</Text>
+          <ScrollView style={styles.notesScroll}>
+            <Text style={[styles.notesText, { color: palette.textMuted }]}>
+              {update.releaseNotes}
+            </Text>
           </ScrollView>
 
-          {downloading && (
-            <View style={styles.progressWrap}>
-              <View style={styles.progressTrack}>
-                <View style={[styles.progressFill, { width: `${progress}%` }]} />
+          {downloading ? (
+            <View style={styles.progressBox}>
+              <View style={[styles.progressTrack, { backgroundColor: palette.surfaceElevated }]}>
+                <View
+                  style={[
+                    styles.progressFill,
+                    { backgroundColor: palette.accent, width: `${progressPct}%` },
+                  ]}
+                />
               </View>
-              <Text style={styles.progressText}>Downloading update... {progress}%</Text>
+              <Text style={[styles.progressText, { color: palette.textMuted }]}>
+                Downloading package... {progressPct}%
+              </Text>
             </View>
-          )}
-
-          {errorMsg && <Text style={styles.errorText}>{errorMsg}</Text>}
+          ) : null}
 
           <View style={styles.actions}>
-            <TouchableOpacity
-              onPress={handleUpdateLater}
-              disabled={downloading}
-              style={[styles.laterBtn, downloading && { opacity: 0.5 }]}
-            >
-              <Text style={styles.laterText}>Update Later</Text>
-            </TouchableOpacity>
+            {!update.forceUpdate ? (
+              <Pressable
+                onPress={() => void handleUpdateLater()}
+                disabled={downloading}
+                style={[
+                  styles.laterBtn,
+                  { borderColor: palette.border, backgroundColor: palette.surfaceElevated },
+                ]}
+              >
+                <Text style={[styles.laterText, { color: palette.text }]}>Update Later</Text>
+              </Pressable>
+            ) : null}
 
-            <TouchableOpacity
-              onPress={handleUpdateNow}
+            <Pressable
+              onPress={() => void handleUpdateNow()}
               disabled={downloading}
-              style={[styles.nowBtn, downloading && { opacity: 0.8 }]}
+              style={[styles.nowBtn, { backgroundColor: palette.accent }]}
             >
               {downloading ? (
-                <ActivityIndicator size="small" color="#ffffff" />
+                <ActivityIndicator color="#FFFFFF" size="small" />
               ) : (
-                <Download size={16} color="#ffffff" />
+                <Text style={styles.nowText}>Update Now</Text>
               )}
-              <Text style={styles.nowText}>
-                {downloading ? `${progress}%` : 'Update Now'}
-              </Text>
-            </TouchableOpacity>
+            </Pressable>
           </View>
         </View>
       </View>
@@ -149,7 +155,7 @@ export function AppUpdateModal() {
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.6)',
+    backgroundColor: 'rgba(0,0,0,0.65)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
@@ -157,123 +163,42 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 380,
-    backgroundColor: '#ffffff',
-    borderRadius: 22,
+    borderRadius: 18,
+    borderWidth: 1,
     padding: 20,
-    shadowColor: '#000',
-    shadowOpacity: 0.2,
-    shadowRadius: 20,
-    elevation: 10,
+    gap: 14,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginBottom: 14,
-  },
+  header: { alignItems: 'center', gap: 6 },
   iconWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: '#e0f2fe',
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  title: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#0f172a',
-  },
-  subtitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#0284c7',
-    marginTop: 2,
-  },
-  closeBtn: {
-    padding: 6,
-    borderRadius: 999,
-    backgroundColor: '#f1f5f9',
-  },
-  notesBox: {
-    maxHeight: 150,
-    backgroundColor: '#f8fafc',
-    borderRadius: 14,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    marginBottom: 14,
-  },
-  notesLabel: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#475569',
-    textTransform: 'uppercase',
     marginBottom: 4,
   },
-  notesText: {
-    fontSize: 13,
-    color: '#334155',
-    lineHeight: 19,
-  },
-  progressWrap: {
-    marginBottom: 14,
-  },
-  progressTrack: {
-    height: 8,
-    backgroundColor: '#e2e8f0',
-    borderRadius: 999,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    backgroundColor: '#0284c7',
-  },
-  progressText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#0369a1',
-    marginTop: 6,
-    textAlign: 'center',
-  },
-  errorText: {
-    fontSize: 12,
-    color: '#dc2626',
-    marginBottom: 10,
-    textAlign: 'center',
-  },
-  actions: {
-    flexDirection: 'row',
-    gap: 10,
-  },
+  title: { fontSize: 18, fontWeight: '800', textAlign: 'center' },
+  versionBadge: { fontSize: 13, fontWeight: '700' },
+  notesScroll: { maxHeight: 150 },
+  notesText: { fontSize: 13, lineHeight: 20 },
+  progressBox: { gap: 6 },
+  progressTrack: { height: 8, borderRadius: 999, overflow: 'hidden' },
+  progressFill: { height: '100%' },
+  progressText: { fontSize: 12, textAlign: 'center', fontWeight: '600' },
+  actions: { flexDirection: 'row', gap: 10 },
   laterBtn: {
     flex: 1,
-    height: 46,
-    borderRadius: 14,
+    paddingVertical: 13,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#cbd5e1',
-    justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#ffffff',
   },
-  laterText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#475569',
-  },
+  laterText: { fontSize: 14, fontWeight: '700' },
   nowBtn: {
     flex: 1,
-    height: 46,
-    borderRadius: 14,
-    backgroundColor: '#0284c7',
-    flexDirection: 'row',
-    justifyContent: 'center',
+    paddingVertical: 13,
+    borderRadius: 12,
     alignItems: 'center',
-    gap: 6,
   },
-  nowText: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#ffffff',
-  },
+  nowText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
 });

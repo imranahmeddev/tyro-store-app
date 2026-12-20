@@ -1,21 +1,21 @@
 {
   "project_info": {
-    "project_number": "281361528787",
-    "project_id": "tyro-ecomm---admin-app",
-    "storage_bucket": "tyro-ecomm---admin-app.firebasestorage.app"
+    "project_number": "354547487662",
+    "project_id": "tyroecomapp",
+    "storage_bucket": "tyroecomapp.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:281361528787:android:ba2aa3c742638b9b23e126",
+        "mobilesdk_app_id": "1:354547487662:android:6743c5e33cff8b9e89ae3f",
         "android_client_info": {
-          "package_name": "com.theimranahmed.tyroecom"
+          "package_name": "com.theimranahmed.tyroecomapp"
         }
       },
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyCOuycReiKxhfiWFicHLDf2LAE3LLpNKBc"
+          "current_key": "AIzaSyBNrhEpdmyZw69zcUDMcbugOgW6bC2Mczo"
         }
       ],
       "services": {

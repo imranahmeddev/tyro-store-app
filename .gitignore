@@ -1,50 +1,48 @@
-# Dependencies
+# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
+
+# dependencies
 node_modules/
-.pnp
-.pnp.js
 
-# Local Environment & Secrets
-.env
-.env*.local
-*.local
-credentials.json
-keystore.properties
-*.pem
-*.key
-*.p8
-*.p12
-*.mobileprovision
-
-# Native Build Artifacts & Android Caches
-*.apk
-build-output/
-android/.gradle/
-android/app/build/
-android/build/
-.kotlin/
-*.orig.*
-*.keystore
-*.jks
-!android/app/debug.keystore
-
-# Expo & EAS Caches
+# Expo
 .expo/
 dist/
 web-build/
 expo-env.d.ts
-*.tsbuildinfo
+
+# Native
+.kotlin/
+*.orig.*
+*.jks
+*.keystore
+*.pfx
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Metro
 .metro-health-check*
 
-# Debug & Logs
+# debug
 npm-debug.*
 yarn-debug.*
 yarn-error.*
+.jest-cache/
+.jest-tmp/
 
-# OS & Editor
+# macOS
 .DS_Store
-Thumbs.db
-.vscode/
-.idea/
+*.pem
 
-# Generated native iOS folders
+# local env files
+.env*.local
+*-firebase-adminsdk-*.json
+
+# typescript
+*.tsbuildinfo
+
+example
+
+# generated native folders
 /ios
+/android
