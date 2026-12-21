@@ -65,6 +65,7 @@ function RootNavigation() {
   }, []);
 
   useEffect(() => {
+    queryClient.clear();
     if (activeStoreId) {
       useNetworkStore.getState().refreshPendingCount(activeStoreId);
     }

@@ -15,6 +15,7 @@ import {
   checkForGitHubAppUpdate,
   downloadAndInstallApk,
   GitHubReleaseInfo,
+  isTrustedGitHubUrl,
 } from '../services/appUpdater';
 
 let dismissedVersionThisSession: string | null = null;
@@ -61,7 +62,16 @@ export function AppUpdateModal() {
     setErrorMsg(null);
 
     if (!release.apkUrl) {
-      await Linking.openURL(release.htmlUrl);
+      if (isTrustedGitHubUrl(release.htmlUrl)) {
+        await Linking.openURL(release.htmlUrl);
+      } else {
+        setErrorMsg('Untrusted release URL blocked.');
+      }
+      return;
+    }
+
+    if (!isTrustedGitHubUrl(release.apkUrl)) {
+      setErrorMsg('Untrusted APK download URL blocked.');
       return;
     }
 
@@ -70,8 +80,7 @@ export function AppUpdateModal() {
     try {
       await downloadAndInstallApk(release.apkUrl, (pct) => setProgress(pct));
     } catch (err: any) {
-      setErrorMsg('In-app install could not start. Opening browser download...');
-      await Linking.openURL(release.apkUrl || release.htmlUrl).catch(() => {});
+      setErrorMsg('In-app install failed. Please try again or download from GitHub Releases.');
     } finally {
       setDownloading(false);
     }

@@ -7,7 +7,7 @@ const GITHUB_RELEASES_API = 'https://api.github.com/repos/imranahmeddev/tyro-sto
 const GITHUB_RELEASES_WEB_JSON = 'https://github.com/imranahmeddev/tyro-store-app/releases/latest';
 const GITHUB_RELEASES_BASE = 'https://github.com/imranahmeddev/tyro-store-app/releases';
 
-function isTrustedGitHubUrl(url: string): boolean {
+export function isTrustedGitHubUrl(url: string): boolean {
   return (
     url.startsWith('https://github.com/imranahmeddev/tyro-store-app/') ||
     url.startsWith('https://objects.githubusercontent.com/')
@@ -83,7 +83,7 @@ export async function checkForGitHubAppUpdate(): Promise<GitHubReleaseInfo | nul
     if (!res.ok) return null;
 
     const release = await res.json();
-    if (!release || !release.tag_name) return null;
+    if (!release || !release.tag_name || !/^v?\d+\.\d+\.\d+(-[\w.]+)?$/i.test(String(release.tag_name))) return null;
 
     const latestVersion = String(release.tag_name).replace(/^v/i, '');
     const hasUpdate = compareSemver(latestVersion, currentVersion) > 0;

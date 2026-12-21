@@ -140,7 +140,12 @@ export default function CustomerDetailScreen() {
 
   const handleEmail = (email?: string | null) => {
     if (!email) return;
-    Linking.openURL(`mailto:${email.trim()}`).catch(() =>
+    const cleanEmail = email.trim().split(/[?\r\n]/)[0];
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      Alert.alert('Invalid Email', 'Customer email address is invalid.');
+      return;
+    }
+    Linking.openURL(`mailto:${encodeURIComponent(cleanEmail)}`).catch(() =>
       Alert.alert('Error', 'Unable to open mail client.')
     );
   };

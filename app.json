@@ -2,7 +2,7 @@
   "expo": {
     "name": "Tyro Store Manager",
     "slug": "tyro-ecom-app",
-    "version": "2.3.5",
+    "version": "2.3.6",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "tyroecomm",
@@ -21,14 +21,17 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "package": "com.theimranahmed.tyroecomapp",
-      "versionCode": 20035,
+      "versionCode": 20036,
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.RECORD_AUDIO"
+      ],
       "googleServicesFile": "./google-services.json",
       "predictiveBackGestureEnabled": false,
       "permissions": [
         "android.permission.INTERNET",
         "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO",
-        "android.permission.MODIFY_AUDIO_SETTINGS",
         "android.permission.VIBRATE",
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.REQUEST_INSTALL_PACKAGES"
@@ -61,6 +64,12 @@
         }
       ],
       "expo-status-bar",
+      [
+        "expo-camera",
+        {
+          "recordAudioAndroid": false
+        }
+      ],
       "./plugins/withAndroidReleaseSigning"
     ],
     "extra": {
